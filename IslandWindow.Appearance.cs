@@ -65,7 +65,7 @@ public partial class IslandWindow
         BenchCpuRing.Fill = CpuFill.Background;
         BenchRamRing.Fill = RamFill.Background;
         BenchTempRing.Fill = glass ? GlassBrushes.Done(text) : Frozen(Red);
-        BenchFreqRing.Fill = glass ? GlassBrushes.Done(text) : Frozen(Amber);
+        BenchGpuTempRing.Fill = glass ? GlassBrushes.Done(text) : Frozen(Amber);
         BenchGpuLine.Stroke = BenchNvidiaLine.Stroke = glass ? GlassBrushes.Done(text) : Frozen(Green);
         BenchDiskLine.Stroke = glass ? GlassBrushes.Done(text) : Frozen(Amber);
         FooterBolt.Foreground = InfoBolt.Foreground = Frozen(Good);
@@ -156,8 +156,10 @@ public partial class IslandWindow
         if (animate)
         {
             var duration = TimeSpan.FromMilliseconds(450);
-            _accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color, duration));
-            _glow.BeginAnimation(DropShadowEffect.ColorProperty, new ColorAnimation(color, duration));
+            var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            ease.Freeze();
+            _accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color, duration) { EasingFunction = ease });
+            _glow.BeginAnimation(DropShadowEffect.ColorProperty, new ColorAnimation(color, duration) { EasingFunction = ease });
         }
         else
         {
@@ -175,7 +177,10 @@ public partial class IslandWindow
         bool hide = _view == View.Idle && _settings.HideWhenIdle;
         if (hide == _shapeHidden) return;
         _shapeHidden = hide;
-        Shape.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(hide ? 260 : 140)));
+        Shape.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(hide ? 280 : 200))
+        {
+            EasingFunction = new CubicEase { EasingMode = hide ? EasingMode.EaseInOut : EasingMode.EaseOut },
+        });
     }
 
     public void SetPreview(PreviewMode mode)

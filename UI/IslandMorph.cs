@@ -12,22 +12,31 @@ public sealed class IslandMorph
     private readonly UIElement _content;
     private readonly RectangleGeometry _clip = new();
     private readonly Spring _width, _height, _radius;
+    // The island's slide (edge shift on X, hover drop on Y) rides the same spring as the
+    // shape, so growing, dropping and sliding read as one motion.
+    private readonly TranslateTransform? _offset;
+    private readonly Spring _offsetX, _offsetY;
     private double _stiffness = 420;
     private double _damping = 34;
     private bool _instant;
     private bool _running;
     private TimeSpan _lastFrame;
 
-    public IslandMorph(Border shape, UIElement content)
+    public IslandMorph(Border shape, UIElement content, TranslateTransform? offset = null)
     {
         _shape = shape;
         _content = content;
+        _offset = offset;
         _width = new Spring(shape.Width);
         _height = new Spring(shape.Height);
         _radius = new Spring(shape.CornerRadius.TopLeft);
+        _offsetX = new Spring(offset?.X ?? 0);
+        _offsetY = new Spring(offset?.Y ?? 0);
         _content.Clip = _clip;
         Apply();
     }
+
+    public bool Instant => _instant;
 
     public void SetMotion(MotionStyle style)
     {
@@ -46,12 +55,31 @@ public sealed class IslandMorph
         _width.Target = width;
         _height.Target = height;
         _radius.Target = radius;
+        Kick();
+    }
 
+    /// <summary>Slides the island to an offset; animate: false jumps there at once.</summary>
+    public void OffsetTo(double? x, double? y, bool animate = true)
+    {
+        if (x is double tx)
+        {
+            _offsetX.Target = tx;
+            if (!animate) _offsetX.Snap();
+        }
+        if (y is double ty)
+        {
+            _offsetY.Target = ty;
+            if (!animate) _offsetY.Snap();
+        }
+        if (animate) Kick();
+        else Apply();
+    }
+
+    private void Kick()
+    {
         if (_instant)
         {
-            _width.Snap();
-            _height.Snap();
-            _radius.Snap();
+            SnapAll();
             Stop();
             Apply();
             return;
@@ -60,6 +88,17 @@ public sealed class IslandMorph
         _running = true;
         _lastFrame = TimeSpan.Zero;
         CompositionTarget.Rendering += OnRendering;
+    }
+
+    private bool AllSettled => _width.Settled && _height.Settled && _radius.Settled && _offsetX.Settled && _offsetY.Settled;
+
+    private void SnapAll()
+    {
+        _width.Snap();
+        _height.Snap();
+        _radius.Snap();
+        _offsetX.Snap();
+        _offsetY.Snap();
     }
 
     public void Refresh() => Apply();
@@ -86,13 +125,13 @@ public sealed class IslandMorph
             _width.Step(h, _stiffness, _damping);
             _height.Step(h, _stiffness, _damping);
             _radius.Step(h, _stiffness, _damping);
+            _offsetX.Step(h, _stiffness, _damping);
+            _offsetY.Step(h, _stiffness, _damping);
         }
 
-        if (_width.Settled && _height.Settled && _radius.Settled)
+        if (AllSettled)
         {
-            _width.Snap();
-            _height.Snap();
-            _radius.Snap();
+            SnapAll();
             Stop();
         }
         Apply();
@@ -110,6 +149,12 @@ public sealed class IslandMorph
         double t = _shape.BorderThickness.Left;
         _clip.Rect = new Rect(0, 0, Math.Max(0, w - 2 * t), Math.Max(0, h - 2 * t));
         _clip.RadiusX = _clip.RadiusY = Math.Max(0, r - t);
+
+        if (_offset != null)
+        {
+            _offset.X = _offsetX.Value;
+            _offset.Y = _offsetY.Value;
+        }
     }
 
     private sealed class Spring

@@ -2,7 +2,6 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 
 namespace DynamicIsland;
 
@@ -67,10 +66,8 @@ public partial class IslandWindow
         double shift = Math.Round((shown - (Left + Width / 2)) * dpi) / dpi;
         if (Math.Abs(shift - _edgeShift) < 0.5 && (animate || Math.Abs(ShapeDrop.X - shift) < 0.5)) return;
         _edgeShift = shift;
-        ShapeDrop.BeginAnimation(TranslateTransform.XProperty, animate
-            ? new DoubleAnimation(shift, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
-            : null);
-        if (!animate) ShapeDrop.X = shift;
+        if (_morph != null) _morph.OffsetTo(shift, null, animate);
+        else ShapeDrop.X = shift;
     }
 
     private Point ClampDragged(double x, double y)

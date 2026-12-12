@@ -34,7 +34,7 @@ public partial class IslandWindow : Window
         [View.LevelPopup] = new(300, 40, 20),
         [View.InfoPopup] = new(340, 52, 26),
         [View.Clipboard] = new(400, 116, 28),
-        [View.Cp] = new(806, 130, 30),
+        [View.Cp] = new(806, 186, 30),
         [View.CpMenu] = new(400, 186, 30),
         [View.Notifications] = new(400, 186, 30),
     };
@@ -93,7 +93,7 @@ public partial class IslandWindow : Window
         _settings = settings;
         InitializeComponent();
 
-        _morph = new IslandMorph(Shape, ShapeContent);
+        _morph = new IslandMorph(Shape, ShapeContent, ShapeDrop);
         _panels = new()
         {
             [View.Idle] = IdlePanel,
@@ -117,6 +117,7 @@ public partial class IslandWindow : Window
         NextButton.Content = Glyph.Next;
         PlayPauseButton.Content = Glyph.Play;
         FooterBolt.Text = InfoBolt.Text = Glyph.Bolt;
+        InitClockTools();
 
         _media = new MediaService(Dispatcher);
         _media.Changed += OnMediaChanged;
@@ -171,6 +172,7 @@ public partial class IslandWindow : Window
         Shape.PreviewMouseWheel += (_, e) =>
         {
             e.Handled = true;
+            if (HandleClockWheel(e)) return;
             if (_view == View.CpMenu)
             {
                 ScrollList(CpMenuScroll, e.Delta);
@@ -220,6 +222,7 @@ public partial class IslandWindow : Window
         _lastPluggedIn = _lastStats.Power.PluggedIn;
         StartImageFeed();
         UpdateView();
+        UpdateClock(); // battery on the resting island straight away, not on the first housekeeping tick
 
         try
         {
@@ -254,6 +257,7 @@ public partial class IslandWindow : Window
         foreach (var timer in new[] { _hoverIn, _hoverOut, _popupTimer, _inlineLevelTimer, _progressTimer, _housekeeping, _demoTimer, _settle })
             timer.Stop();
         _clipHintTimer.Stop();
+        _clockTick.Stop();
         _images?.Dispose();
         _media.Dispose();
         _volume?.Dispose();
@@ -297,10 +301,7 @@ public partial class IslandWindow : Window
             _settle.Start();
         }
 
-        ShapeDrop.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(expanded ? OpenDrop : 0, TimeSpan.FromMilliseconds(260))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        });
+        _morph.OffsetTo(null, expanded ? OpenDrop : 0);
         UpdateView();
     }
 
@@ -355,6 +356,7 @@ public partial class IslandWindow : Window
             foreach (var (view, panel) in _panels) Fade(panel, view == next);
             if (next is View.ExpandedMedia or View.ExpandedStats) ApplyStats(_lastStats);
             if (next == View.Idle) UpdateClock();
+            OnClockViewChanged(next == View.Cp);
             if (next == View.Cp)
             {
                 RefreshCp();
@@ -379,12 +381,55 @@ public partial class IslandWindow : Window
     private void UpdateClock()
     {
         string now = DateTime.Now.ToString("t");
-        if (IdleClock.Text != now) IdleClock.Text = now;
+        bool changed = IdleClock.Text != now;
+        if (changed) IdleClock.Text = now;
+        changed |= ApplyIdleBattery(_lastStats.Power);
+        if (changed && _view == View.Idle) MorphToView();
+    }
+
+    private (bool Shown, int Percent, bool PluggedIn)? _idleBatteryState;
+
+    /// <summary>Battery level and plugged-in state beside the clock at rest. Returns true when it changed.</summary>
+    private bool ApplyIdleBattery(PowerInfo power)
+    {
+        var state = (power.HasBattery, power.Percent, power.PluggedIn);
+        if (_idleBatteryState == state) return false;
+        _idleBatteryState = state;
+
+        IdleBattery.Visibility = power.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+        if (!power.HasBattery) return true;
+        Color fill = power.PluggedIn ? Good : power.Percent <= 20 ? Bad : _textColor;
+        IdleBatteryFill.Background = Frozen(fill);
+        AnimateWidth(IdleBatteryFill, Math.Max(1.5, 23.0 * power.Percent / 100));
+        // Dim the fill while plugged in so the bolt inside the battery stays readable.
+        IdleBatteryFill.Opacity = power.PluggedIn ? 0.45 : 1;
+        IdleBolt.Visibility = power.PluggedIn ? Visibility.Visible : Visibility.Collapsed;
+        IdleBat.Text = $"{power.Percent}%";
+        IdleBattery.ToolTip = power.PluggedIn ? "Plugged in" : "On battery";
+        return true;
+    }
+
+    /// <summary>
+    /// Resting width: the user's idle width, or wider to fit battery, timer and stopwatch.
+    /// The content is stretched to the full width so the timer sits at the far left and
+    /// the stopwatch at the far right.
+    /// </summary>
+    private double IdleShapeWidth()
+    {
+        double width = Math.Max(_settings.IdleWidth, 84);
+        IdleContent.Width = double.NaN;
+        if (IdleBattery.Visibility != Visibility.Visible && IdleTimer.Visibility != Visibility.Visible
+            && IdleStopwatch.Visibility != Visibility.Visible)
+            return width;
+        IdleContent.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        width = Math.Max(width, Math.Ceiling(IdleContent.DesiredSize.Width + 32));
+        IdleContent.Width = width - 32;
+        return width;
     }
 
     private ShapeSize SizeOf(View view)
     {
-        ShapeSize size = view == View.Idle ? new(Math.Max(_settings.IdleWidth, 84), 32, 16) : BaseSizes[view];
+        ShapeSize size = view == View.Idle ? new(IdleShapeWidth(), 32, 16) : BaseSizes[view];
         return size with { Radius = Math.Max(3, size.Radius * _settings.Roundness) };
     }
 
@@ -415,7 +460,7 @@ public partial class IslandWindow : Window
                     RepeatBehavior = RepeatBehavior.Forever,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                 };
-                Timeline.SetDesiredFrameRate(bounce, 30);
+                Timeline.SetDesiredFrameRate(bounce, 60);
                 _eqScales[i].BeginAnimation(ScaleTransform.ScaleYProperty, bounce);
             }
             else
@@ -426,18 +471,51 @@ public partial class IslandWindow : Window
         }
     }
 
-    private static void Fade(FrameworkElement panel, bool show)
+    private static readonly IEasingFunction FadeInEase = FrozenEase(new QuinticEase { EasingMode = EasingMode.EaseOut });
+    private static readonly IEasingFunction FadeOutEase = FrozenEase(new QuadraticEase { EasingMode = EasingMode.EaseOut });
+
+    private static IEasingFunction FrozenEase(EasingFunctionBase ease)
+    {
+        ease.Freeze();
+        return ease;
+    }
+
+    private void Fade(FrameworkElement panel, bool show)
     {
         if (!show && panel.Visibility == Visibility.Collapsed) return;
         panel.IsHitTestVisible = show;
         if (show) panel.Visibility = Visibility.Visible;
 
+        var duration = TimeSpan.FromMilliseconds(show ? 300 : 140);
+        var begin = TimeSpan.FromMilliseconds(show ? 40 : 0);
+        IEasingFunction ease = show ? FadeInEase : FadeOutEase;
+
+        // Content grows into place with the shape instead of popping in at full size.
+        if (!_morph.Instant)
+        {
+            if (panel.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
+            {
+                scale = new ScaleTransform(1, 1);
+                panel.RenderTransform = scale;
+                panel.RenderTransformOrigin = new Point(0.5, 0.3);
+            }
+            if (show && panel.Opacity < 0.01)
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                scale.ScaleX = scale.ScaleY = 0.94;
+            }
+            var grow = new DoubleAnimation { To = show ? 1.0 : 0.97, Duration = duration, BeginTime = begin, EasingFunction = ease };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        }
+
         var fade = new DoubleAnimation
         {
             To = show ? 1 : 0,
-            Duration = TimeSpan.FromMilliseconds(show ? 220 : 110),
-            BeginTime = TimeSpan.FromMilliseconds(show ? 60 : 0),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            Duration = duration,
+            BeginTime = begin,
+            EasingFunction = ease,
         };
         if (!show)
             fade.Completed += (_, _) => { if (!panel.IsHitTestVisible) panel.Visibility = Visibility.Collapsed; };
@@ -498,6 +576,7 @@ public partial class IslandWindow : Window
         _peekTrackKey = snap.TrackKey;
         InfoBattery.Visibility = Visibility.Collapsed;
         InfoArt.Visibility = Visibility.Visible;
+        InfoArtGlyph.Text = Glyph.Music;
         SetArt(InfoArt, InfoArtGlyph, snap.Art);
         InfoTitle.Text = snap.Title;
         InfoSubtitle.Text = snap.Artist.Length > 0 ? snap.Artist : snap.Source;
@@ -663,7 +742,12 @@ public partial class IslandWindow : Window
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
         if (e.Mode == PowerModes.StatusChange)
-            Dispatcher.BeginInvoke(() => CheckPower(SystemStatsService.ReadPower()));
+            Dispatcher.BeginInvoke(() =>
+            {
+                PowerInfo power = SystemStatsService.ReadPower();
+                CheckPower(power);
+                if (ApplyIdleBattery(power) && _view == View.Idle) MorphToView();
+            });
         else if (e.Mode == PowerModes.Resume)
             Dispatcher.BeginInvoke(() => { PositionWindow(); KeepOnTop(); });
     }

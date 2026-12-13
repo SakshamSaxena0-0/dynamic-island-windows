@@ -62,9 +62,17 @@ public partial class IslandWindow
         {
             tile.ClearValue(BackgroundProperty);
             tile.ClearValue(ForegroundProperty);
+            tile.ClearValue(BorderBrushProperty);
             return;
         }
         Color fill = _accentTarget;
+        if (Cyber)
+        {
+            tile.Background = new SolidColorBrush(ColorUtil.WithAlpha(fill, 0.16));
+            tile.BorderBrush = new SolidColorBrush(fill);
+            tile.Foreground = new SolidColorBrush(ColorUtil.Blend(fill, Colors.White, 0.3));
+            return;
+        }
         tile.Background = Glass ? GlassBrushes.Solid : new SolidColorBrush(fill);
         double luminance = (0.299 * fill.R + 0.587 * fill.G + 0.114 * fill.B) / 255;
         tile.Foreground = Glass || luminance > 0.6 ? Brushes.Black : Brushes.White;

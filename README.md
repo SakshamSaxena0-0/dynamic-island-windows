@@ -31,7 +31,7 @@ Windows SmartScreen may warn about an unsigned app the first time: choose *More 
 - **Open by Hover or Click (Customize > Behaviour):** with Click, press, hold and move the mouse to drag the island anywhere; Customize > Position > Centre puts it back at the top. Near a screen edge the island slides inward, so the pill and every opened panel stay fully on screen.
 - **Scroll over the island** to switch between Live, Clipboard, CP and Notifications; hover to open the current one.
 - Hides itself while a fullscreen game or video is in front.
-- **Cyberp theme:** a cyberpunk HUD look with a faint grid backdrop, cyan corner brackets, neon meters and a mono font (Surface: Cyber).
+- **Cyberp theme:** a cyberpunk HUD look: grid backdrop, corner brackets, dials with tick marks and segmented arcs, chamfered outlined buttons, segmented bars, boxed timer digits, shaded graphs and a mono font (Surface: Cyber).
 - **Motion:** the shape, the hover drop and the edge slide move on one spring, panels grow into place as they fade in, and animations run at the display's refresh rate (for example 144 Hz).
 - **Clipboard mode** ("Show on island" in Customize): a tray of your 5 newest screenshots, photos and screen recordings; click one to copy it (a recording is copied as a file), or drag one out of the island and drop it into a folder, chat, mail or upload box. In Live mode the tray pops open briefly when a new picture arrives.
 - **Live load (left side of the CP tab):** CPU and RAM as circular meters, disk speed, the integrated AMD GPU's load and the NVIDIA card's load as zig-zag lines, refreshed every second.
@@ -69,7 +69,8 @@ dotnet publish -c Release -o app
 | `Settings/IslandSettings.cs` | Every customizable setting and its default |
 | `Settings/ThemePreset.cs` | The ready-made themes (add your own here) |
 | `UI/SettingsWindow.xaml` | The Customize window |
-| `UI/CyberBrushes.cs` | Colours and grid of the Cyber surface (Cyberp theme) |
+| `UI/CyberBrushes.cs` | Colours, grid, bar segments and glow of the Cyber surface (Cyberp theme) |
+| `UI/Chamfer.cs` | Button shape: rounded, or with cut corners on the Cyber surface |
 | `UI/Themes/SettingsLiquidGlass.xaml` | The Customize window's look (always Liquid Glass, whatever the island's theme) |
 | `UI/GlassBrushes.cs` | Liquid Glass paint for the island (glass, rim, steel, bone) |
 | `Assets/Fonts/` | Bundled Manrope and JetBrains Mono (SIL Open Font License, licence texts included) |

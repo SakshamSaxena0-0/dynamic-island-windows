@@ -17,11 +17,16 @@ public sealed class RingMeter : FrameworkElement
         nameof(Fill), typeof(Brush), typeof(RingMeter), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty ThicknessProperty = DependencyProperty.Register(
         nameof(Thickness), typeof(double), typeof(RingMeter), new FrameworkPropertyMetadata(5.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty HudProperty = DependencyProperty.Register(
+        nameof(Hud), typeof(bool), typeof(RingMeter), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
     public Brush? Track { get => (Brush?)GetValue(TrackProperty); set => SetValue(TrackProperty, value); }
     public Brush? Fill { get => (Brush?)GetValue(FillProperty); set => SetValue(FillProperty, value); }
     public double Thickness { get => (double)GetValue(ThicknessProperty); set => SetValue(ThicknessProperty, value); }
+
+    /// <summary>Draws the meter as a HUD dial: tick marks, a segmented arc and a marker at its end.</summary>
+    public bool Hud { get => (bool)GetValue(HudProperty); set => SetValue(HudProperty, value); }
 
     public void Animate(double to) =>
         BeginAnimation(ValueProperty, new DoubleAnimation(Math.Clamp(to, 0, 100), TimeSpan.FromMilliseconds(450))
@@ -31,6 +36,11 @@ public sealed class RingMeter : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
+        if (Hud)
+        {
+            RenderHud(dc);
+            return;
+        }
         double t = Thickness;
         double r = (Math.Min(ActualWidth, ActualHeight) - t) / 2;
         if (r <= 0) return;
@@ -57,6 +67,54 @@ public sealed class RingMeter : FrameworkElement
         arc.Freeze();
         dc.DrawGeometry(null, pen, arc);
     }
+
+    private void RenderHud(DrawingContext dc)
+    {
+        double outer = Math.Min(ActualWidth, ActualHeight) / 2;
+        double t = Thickness;
+        double r = outer - 6 - t / 2;
+        if (r <= 0) return;
+        var c = new Point(ActualWidth / 2, ActualHeight / 2);
+
+        const int ticks = 48;
+        var minor = Track != null ? new Pen(Track, 1) : null;
+        var major = Fill != null ? new Pen(Fill, 1.4) : minor;
+        for (int i = 0; i < ticks; i++)
+        {
+            bool cardinal = i % (ticks / 4) == 0;
+            Pen? tick = cardinal ? major : minor;
+            if (tick == null) continue;
+            double a = i * 2 * Math.PI / ticks;
+            double inner = outer - (cardinal ? 4.5 : 2.5);
+            dc.DrawLine(tick, At(c, outer - 0.5, a), At(c, inner, a));
+        }
+
+        const int segments = 30;
+        double period = 2 * Math.PI * r / segments;
+        var dashes = new DashStyle(new[] { period * 0.66 / t, period * 0.34 / t }, 0);
+        if (Track != null) dc.DrawGeometry(null, new Pen(Track, t) { DashStyle = dashes, DashCap = PenLineCap.Flat }, Arc(c, r, 0.99999));
+
+        double share = Math.Clamp(Value, 0, 100) / 100;
+        if (Fill == null || share <= 0.004) return;
+        dc.DrawGeometry(null, new Pen(Fill, t) { DashStyle = dashes, DashCap = PenLineCap.Flat }, Arc(c, r, Math.Min(share, 0.99999)));
+        Point tip = At(c, r, share * 2 * Math.PI);
+        dc.DrawEllipse(Fill, null, tip, t * 0.62, t * 0.62);
+        dc.DrawEllipse(Brushes.White, null, tip, t * 0.26, t * 0.26);
+    }
+
+    private static Point At(Point c, double r, double angle) => new(c.X + r * Math.Sin(angle), c.Y - r * Math.Cos(angle));
+
+    private static Geometry Arc(Point c, double r, double share)
+    {
+        var arc = new StreamGeometry();
+        using (StreamGeometryContext g = arc.Open())
+        {
+            g.BeginFigure(new Point(c.X, c.Y - r), false, false);
+            g.ArcTo(At(c, r, share * 2 * Math.PI), new Size(r, r), 0, share > 0.5, SweepDirection.Clockwise, true, true);
+        }
+        arc.Freeze();
+        return arc;
+    }
 }
 
 public sealed class Sparkline : FrameworkElement
@@ -68,6 +126,9 @@ public sealed class Sparkline : FrameworkElement
         nameof(Stroke), typeof(Brush), typeof(Sparkline), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public Brush? Stroke { get => (Brush?)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
+
+    /// <summary>Shades the area under the line and marks the newest value, like a telemetry chart.</summary>
+    public bool Hud { get; set; }
 
     public double Max { get; set; }
 
@@ -111,6 +172,21 @@ public sealed class Sparkline : FrameworkElement
             for (int i = 1; i < _values.Count; i++) g.LineTo(At(i), true, true);
         }
         line.Freeze();
+        if (Hud)
+        {
+            var area = new StreamGeometry();
+            using (StreamGeometryContext g = area.Open())
+            {
+                g.BeginFigure(new Point(At(0).X, baseline), true, true);
+                for (int i = 0; i < _values.Count; i++) g.LineTo(At(i), false, false);
+                g.LineTo(new Point(At(_values.Count - 1).X, baseline), false, false);
+            }
+            area.Freeze();
+            dc.PushOpacity(0.22);
+            dc.DrawGeometry(Stroke, null, area);
+            dc.Pop();
+            dc.DrawEllipse(Stroke, null, At(_values.Count - 1), 1.9, 1.9);
+        }
         dc.DrawGeometry(null, new Pen(Stroke, 1.6)
         {
             LineJoin = PenLineJoin.Round,

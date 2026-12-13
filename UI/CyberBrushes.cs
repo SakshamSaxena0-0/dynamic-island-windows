@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace DynamicIsland.UI;
 
@@ -18,6 +19,32 @@ public static class CyberBrushes
             new(ColorUtil.WithAlpha(baseColor, opacity), .55),
             new(ColorUtil.WithAlpha(ColorUtil.Blend(baseColor, Colors.Black, .25), opacity), 1),
         }, new Point(0, 0), new Point(0, 1));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>Opacity mask that cuts a bar into short blocks.</summary>
+    public static readonly Brush Segments = MakeSegments();
+
+    public static Effect Glow(Color color)
+    {
+        var glow = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 9, Opacity = 0.75, Color = color };
+        glow.Freeze();
+        return glow;
+    }
+
+    private static Brush MakeSegments()
+    {
+        var drawing = new GeometryDrawing(Brushes.Black, null, new RectangleGeometry(new Rect(0, 0, 4, 10)));
+        var brush = new DrawingBrush(drawing)
+        {
+            TileMode = TileMode.Tile,
+            Viewport = new Rect(0, 0, 6, 10),
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, 6, 10),
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Stretch = Stretch.None,
+        };
         brush.Freeze();
         return brush;
     }

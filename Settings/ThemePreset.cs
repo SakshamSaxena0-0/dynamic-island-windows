@@ -24,6 +24,8 @@ public sealed record ThemePreset(
 
         new("Liquid Glass", "#070707", 0.96, "#ECECE8", "#FFFFFF", 0.00, 1.0, AccentSource.Custom, "#ECECE8", false, 0.5,
             SurfaceStyle.LiquidGlass, Font: "Manrope", Roundness: 0.55),
+        new("Cyberp", "#0A1220", 0.97, "#D2F9FF", "#22E5FF", 0.65, 1.0, AccentSource.Custom, "#22E5FF", true, 0.5,
+            SurfaceStyle.Cyber, Font: "JetBrains Mono", Roundness: 0.2),
     };
 
     public void ApplyTo(IslandSettings s)

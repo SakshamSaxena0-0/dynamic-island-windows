@@ -20,7 +20,9 @@ public sealed class PresetCard : INotifyPropertyChanged
 
         Color outline = ColorUtil.Parse(preset.Outline, Colors.White);
         bool glass = preset.Surface == SurfaceStyle.LiquidGlass;
-        IslandBrush = glass ? GlassBrushes.Fill(island, preset.Opacity) : ColorUtil.Brush(ColorUtil.WithAlpha(island, preset.Opacity));
+        IslandBrush = glass ? GlassBrushes.Fill(island, preset.Opacity)
+            : preset.Surface == SurfaceStyle.Cyber ? CyberBrushes.Fill(island, preset.Opacity)
+            : ColorUtil.Brush(ColorUtil.WithAlpha(island, preset.Opacity));
         OutlineBrush = glass ? GlassBrushes.Rim(outline, preset.OutlineOpacity) : ColorUtil.Brush(ColorUtil.WithAlpha(outline, preset.OutlineOpacity));
         OutlineThickness = new Thickness(preset.OutlineWidth);
         TextBrush = ColorUtil.Brush(text);

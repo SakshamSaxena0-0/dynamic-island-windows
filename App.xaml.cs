@@ -34,6 +34,8 @@ public partial class App : Application
             return;
         }
 
+        FrameRate.MatchDisplay();
+
         DispatcherUnhandledException += (_, args) => { Log.Error("ui", args.Exception); args.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => { if (args.ExceptionObject is Exception ex) Log.Error("fatal", ex); };
         TaskScheduler.UnobservedTaskException += (_, args) => { Log.Error("task", args.Exception); args.SetObserved(); };

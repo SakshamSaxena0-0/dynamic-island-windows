@@ -16,6 +16,7 @@ public partial class IslandWindow
     private readonly GpuUsageService _gpu = new();
     private readonly DiskSpeedService _disk = new();
     private readonly CpuSensorService _cpuSensors = new();
+    private readonly GpuTempService _gpuTemp = new();
     private readonly DispatcherTimer _clipHintTimer = new() { Interval = TimeSpan.FromMilliseconds(1800) };
     private ImageFeedService? _images;
     private double? _gpuPercent;
@@ -184,6 +185,7 @@ public partial class IslandWindow
         SampleGpu();
         SampleDisk();
         SampleCpuSensors();
+        SampleGpuTemp();
     }
 
     private async void SampleCpuSensors()
@@ -192,10 +194,21 @@ public partial class IslandWindow
         if (_view != View.Cp || value is not CpuSensors s) return;
         BenchTempValue.Text = s.TempC is double t ? $"{t:0}°" : "n/a";
         BenchTempRing.Animate(s.TempC ?? 0);
-        if (s.Ghz is double ghz)
+    }
+
+    private async void SampleGpuTemp()
+    {
+        double? value = await _gpuTemp.SampleAsync();
+        if (_view != View.Cp) return;
+        if (!_gpuTemp.Available)
         {
-            BenchFreqValue.Text = $"{ghz:0.0}";
-            BenchFreqRing.Animate(100 * ghz / _cpuSensors.TopGhz);
+            BenchGpuTempValue.Text = "n/a";
+            BenchGpuTempRing.Animate(0);
+        }
+        else if (value is double t)
+        {
+            BenchGpuTempValue.Text = $"{t:0}°";
+            BenchGpuTempRing.Animate(t);
         }
     }
 
@@ -228,7 +241,7 @@ public partial class IslandWindow
 
     private void ReleaseBench()
     {
-        if (!_benchOpen || _view == View.Cp || _gpu.Busy || _disk.Busy || _cpuSensors.Busy) return;
+        if (!_benchOpen || _view == View.Cp || _gpu.Busy || _disk.Busy || _cpuSensors.Busy || _gpuTemp.Busy) return;
         _benchOpen = false;
         _gpu.Reset();
         _disk.Reset();

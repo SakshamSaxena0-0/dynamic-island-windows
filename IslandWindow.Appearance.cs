@@ -28,9 +28,10 @@ public partial class IslandWindow
         Math.Max(0, Math.Floor((SystemParameters.PrimaryScreenWidth - MaxShapeWidth * _settings.Scale) / 2 - 8));
 
     private bool Glass => _settings.Surface == SurfaceStyle.LiquidGlass;
-    private Color Good => Glass ? _textColor : Green;
-    private Color Bad => Glass ? GlassBrushes.Danger : Red;
-    private Color Warm => Glass ? _textColor : Amber;
+    private bool Cyber => _settings.Surface == SurfaceStyle.Cyber;
+    private Color Good => Glass ? _textColor : Cyber ? CyberBrushes.Green : Green;
+    private Color Bad => Glass ? GlassBrushes.Danger : Cyber ? CyberBrushes.Red : Red;
+    private Color Warm => Glass ? _textColor : Cyber ? CyberBrushes.Amber : Amber;
 
     private void QueueApplySettings()
     {
@@ -48,7 +49,13 @@ public partial class IslandWindow
         _textColor = text;
 
         bool glass = Glass;
-        Shape.Background = glass ? GlassBrushes.Fill(island, s.IslandOpacity) : Frozen(ColorUtil.WithAlpha(island, s.IslandOpacity));
+        bool cyber = Cyber;
+        Shape.Background = glass ? GlassBrushes.Fill(island, s.IslandOpacity)
+            : cyber ? CyberBrushes.Fill(island, s.IslandOpacity)
+            : Frozen(ColorUtil.WithAlpha(island, s.IslandOpacity));
+        HudFrame.Visibility = cyber ? Visibility.Visible : Visibility.Collapsed;
+        HudGrid.Fill = cyber ? CyberBrushes.Grid(outline) : null;
+        Resources["HudBrush"] = Frozen(outline);
         Shape.BorderBrush = glass ? GlassBrushes.Rim(outline, s.OutlineOpacity) : Frozen(ColorUtil.WithAlpha(outline, s.OutlineOpacity));
         Shape.BorderThickness = new Thickness(s.OutlineOpacity > 0.001 ? s.OutlineWidth : 0);
 
@@ -58,22 +65,46 @@ public partial class IslandWindow
         Resources["ControlBg"] = glass ? GlassBrushes.Sheen : Brushes.Transparent;
         Resources["ControlRim"] = glass ? GlassBrushes.Steel : Brushes.Transparent;
         Resources["ControlRimWidth"] = new Thickness(glass ? 2 : 0);
-        Resources["LabelFont"] = glass ? BundledFonts.Mono : mainFont;
+        Resources["LabelFont"] = glass || cyber ? BundledFonts.Mono : mainFont;
+        Resources["TileRadius"] = cyber ? 0.0 : 12.0;
+        Resources["TileCut"] = cyber ? 7.0 : 0.0;
+        Resources["TileRim"] = cyber ? Frozen(ColorUtil.WithAlpha(outline, 0.45)) : Brushes.Transparent;
+        Resources["DigitRim"] = cyber ? Frozen(ColorUtil.WithAlpha(outline, 0.35)) : Brushes.Transparent;
+        Resources["DigitRadius"] = new CornerRadius(cyber ? 1 : 8);
+        Resources["PickerBg"] = cyber ? Frozen(ColorUtil.WithAlpha(island, 0.96)) : Frozen(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x1E));
+        Resources["BarMask"] = cyber ? CyberBrushes.Segments : null;
+        if (cyber)
+        {
+            Resources["PrimaryBg"] = Frozen(ColorUtil.WithAlpha(outline, 0.18));
+            Resources["ControlBg"] = Frozen(ColorUtil.WithAlpha(outline, 0.06));
+            Resources["ControlRim"] = Frozen(ColorUtil.WithAlpha(outline, 0.5));
+            Resources["ControlRimWidth"] = new Thickness(1);
+        }
         ProgressFill.Background = glass ? GlassBrushes.Done(text) : _accent;
-        CpuFill.Background = glass ? GlassBrushes.Done(text) : Frozen(Color.FromRgb(0x64, 0xD2, 0xFF));
-        RamFill.Background = glass ? GlassBrushes.Done(text) : Frozen(Color.FromRgb(0xBF, 0x5A, 0xF2));
+        CpuFill.Background = glass ? GlassBrushes.Done(text) : Frozen(cyber ? CyberBrushes.Cyan : Color.FromRgb(0x64, 0xD2, 0xFF));
+        RamFill.Background = glass ? GlassBrushes.Done(text) : Frozen(cyber ? CyberBrushes.Green : Color.FromRgb(0xBF, 0x5A, 0xF2));
         BenchCpuRing.Fill = CpuFill.Background;
         BenchRamRing.Fill = RamFill.Background;
-        BenchTempRing.Fill = glass ? GlassBrushes.Done(text) : Frozen(Red);
-        BenchFreqRing.Fill = glass ? GlassBrushes.Done(text) : Frozen(Amber);
-        BenchGpuLine.Stroke = BenchNvidiaLine.Stroke = glass ? GlassBrushes.Done(text) : Frozen(Green);
-        BenchDiskLine.Stroke = glass ? GlassBrushes.Done(text) : Frozen(Amber);
+        BenchTempRing.Fill = glass ? GlassBrushes.Done(text) : Frozen(Bad);
+        BenchGpuTempRing.Fill = glass ? GlassBrushes.Done(text) : Frozen(Warm);
+        BenchGpuLine.Stroke = BenchNvidiaLine.Stroke = glass ? GlassBrushes.Done(text) : Frozen(Good);
+        BenchDiskLine.Stroke = glass ? GlassBrushes.Done(text) : Frozen(Warm);
+        foreach (RingMeter ring in new[] { BenchCpuRing, BenchRamRing, BenchTempRing, BenchGpuTempRing })
+        {
+            ring.Hud = cyber;
+            ring.Effect = cyber && ring.Fill is SolidColorBrush fill ? CyberBrushes.Glow(fill.Color) : null;
+        }
+        foreach (Sparkline line in new[] { BenchDiskLine, BenchGpuLine, BenchNvidiaLine })
+        {
+            line.Hud = cyber;
+            line.InvalidateVisual();
+        }
         FooterBolt.Foreground = InfoBolt.Foreground = Frozen(Good);
         FontWeight = glass ? FontWeights.SemiBold : FontWeights.Medium;
         Resources["IslandText"] = Frozen(text);
         Resources["SubtleText"] = Frozen(ColorUtil.WithAlpha(text, 0.60));
-        Resources["FaintText"] = Frozen(ColorUtil.WithAlpha(text, 0.45));
-        Resources["TrackBrush"] = glass ? GlassBrushes.Remaining : Frozen(ColorUtil.WithAlpha(text, 0.20));
+        Resources["FaintText"] = Frozen(cyber ? ColorUtil.WithAlpha(outline, 0.8) : ColorUtil.WithAlpha(text, 0.45));
+        Resources["TrackBrush"] = glass ? GlassBrushes.Remaining : Frozen(ColorUtil.WithAlpha(cyber ? outline : text, cyber ? 0.22 : 0.20));
         Resources["HoverBrush"] = Frozen(ColorUtil.WithAlpha(text, 0.13));
         Resources["PressedBrush"] = Frozen(ColorUtil.WithAlpha(text, 0.24));
         Resources["ArtGlyphBrush"] = Frozen(ColorUtil.WithAlpha(text, 0.55));
@@ -156,8 +187,10 @@ public partial class IslandWindow
         if (animate)
         {
             var duration = TimeSpan.FromMilliseconds(450);
-            _accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color, duration));
-            _glow.BeginAnimation(DropShadowEffect.ColorProperty, new ColorAnimation(color, duration));
+            var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            ease.Freeze();
+            _accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color, duration) { EasingFunction = ease });
+            _glow.BeginAnimation(DropShadowEffect.ColorProperty, new ColorAnimation(color, duration) { EasingFunction = ease });
         }
         else
         {
@@ -175,7 +208,10 @@ public partial class IslandWindow
         bool hide = _view == View.Idle && _settings.HideWhenIdle;
         if (hide == _shapeHidden) return;
         _shapeHidden = hide;
-        Shape.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(hide ? 260 : 140)));
+        Shape.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(hide ? 280 : 200))
+        {
+            EasingFunction = new CubicEase { EasingMode = hide ? EasingMode.EaseInOut : EasingMode.EaseOut },
+        });
     }
 
     public void SetPreview(PreviewMode mode)

@@ -9,7 +9,7 @@ namespace DynamicIsland.Settings;
 
 public enum AccentSource { AlbumArt, Custom }
 
-public enum SurfaceStyle { Flat, LiquidGlass }
+public enum SurfaceStyle { Flat, LiquidGlass, Cyber }
 
 public enum IslandMode { Live, Clipboard, CP, Notifications }
 

@@ -97,11 +97,13 @@
                              IsChecked="{Binding Surface, Converter={StaticResource EnumIs}, ConverterParameter=Flat}"/>
                 <RadioButton Style="{DynamicResource Segment}" GroupName="Surface" Content="Liquid glass"
                              IsChecked="{Binding Surface, Converter={StaticResource EnumIs}, ConverterParameter=LiquidGlass}"/>
+                <RadioButton Style="{DynamicResource Segment}" GroupName="Surface" Content="Cyber"
+                             IsChecked="{Binding Surface, Converter={StaticResource EnumIs}, ConverterParameter=Cyber}"/>
               </StackPanel>
             </Border>
             <StackPanel Style="{DynamicResource RowText}">
               <TextBlock Text="Surface"/>
-              <TextBlock Style="{DynamicResource Hint}" Text="How the island is painted. Liquid glass adds a glass sheen, steel-edged buttons and colourless bars."/>
+              <TextBlock Style="{DynamicResource Hint}" Text="How the island is painted. Liquid glass adds a glass sheen, steel-edged buttons and colourless bars. Cyber adds a HUD grid, corner brackets and neon meters."/>
             </StackPanel>
           </DockPanel>
         </Border>

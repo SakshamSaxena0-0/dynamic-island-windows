@@ -10,5 +10,6 @@ internal static class Glyph
     public const string Mute = "";
     public const string Brightness = "";
     public const string Bolt = "";
+    public const string Stopwatch = "";
     public const string Music = "";
 }

@@ -694,10 +694,9 @@
 
       <Grid x:Name="HudFrame" IsHitTestVisible="False" Visibility="Collapsed">
         <Rectangle x:Name="HudGrid" />
-        <Path HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4" Data="M0.75,8 V0.75 H8" Stroke="{DynamicResource HudBrush}" StrokeThickness="1.5" />
-        <Path HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Data="M0,0.75 H7.25 V8" Stroke="{DynamicResource HudBrush}" StrokeThickness="1.5" />
-        <Path HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" Data="M0.75,0 V7.25 H8" Stroke="{DynamicResource HudBrush}" StrokeThickness="1.5" />
-        <Path HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" Data="M0,7.25 H7.25 V0" Stroke="{DynamicResource HudBrush}" StrokeThickness="1.5" />
+        <ui:HudCorners Stroke="{DynamicResource HudBrush}"
+                       Radius="{Binding CornerRadius.TopLeft, ElementName=Shape}"
+                       Rim="{Binding BorderThickness.Left, ElementName=Shape}" />
       </Grid>
     </Grid>
   </Border>
